@@ -29,7 +29,7 @@ public class ThroneDown extends ApplicationAdapter {
     enum Screen { TITLE, INTRO, GAME, PAUSE, SETTINGS, JOURNAL, MAP, CAMP, DIALOG, WHEEL, CREDITS, ENDING }
     Screen screen = Screen.TITLE, settingsFrom = Screen.TITLE, overlayFrom = Screen.GAME;
 
-    boolean solo, autoplay, skipIntro, nearBoss, forceAim; String shotFile, shotScreen; float shotAt = -1, introAt; int warpLayer = -1, rideTest = -1;
+    boolean solo, autoplay, skipIntro, nearBoss, forceAim; String shotFile, shotScreen; int camOverride = -1; float shotAt = -1, introAt; int warpLayer = -1, rideTest = -1;
 
     Save save; Sfx sfx; Pixel pixel; Art art; ModelSwap swap; Particles parts = new Particles(); MapView mapView = new MapView();
     ModelBatch batch3d; Environment env; PointLight lantern, glow2; DirectionalLight sun;
@@ -54,6 +54,7 @@ public class ThroneDown extends ApplicationAdapter {
                 case "--intro-at": introAt = Float.parseFloat(args[++i]); break;
                 case "--screen": shotScreen = args[++i]; break;
                 case "--boss": nearBoss = true; break;
+                case "--cam": camOverride = Integer.parseInt(args[++i]); break;
                 case "--aim": forceAim = true; break;
                 case "--ride": rideTest = Integer.parseInt(args[++i]); solo = true; skipIntro = true; break;
             }
@@ -61,7 +62,7 @@ public class ThroneDown extends ApplicationAdapter {
         save = new Save();
         sfx = new Sfx(); sfx.master = save.master; sfx.musicVol = save.music; sfx.sfxVol = save.sfx; sfx.uiVol = save.ui;
         pixel = new Pixel(); pixel.pixelSize = save.pixelSize; pixel.dither = save.dither;
-        art = new Art(); swap = new ModelSwap();
+        art = new Art(); swap = new ModelSwap(); art.swap = swap;
         DefaultShader.Config cfg = new DefaultShader.Config(); cfg.numPointLights = 3; cfg.numDirectionalLights = 1;
         batch3d = new ModelBatch(new DefaultShaderProvider(cfg));
         env = new Environment();
@@ -75,6 +76,7 @@ public class ThroneDown extends ApplicationAdapter {
         menus = new Menus(this); hud = new Hud(this);
         Gdx.input.setInputProcessor(new Keys());
         applyVideo();
+        if (camOverride >= 0) save.camMode = camOverride;
         if (shotScreen != null) { shotScreenSetup(); }
         else if (solo) startNewGame();
         if (screen == Screen.TITLE) sfx.music("menu");
@@ -145,6 +147,7 @@ public class ThroneDown extends ApplicationAdapter {
     }
     void enterGame() {
         screen = Screen.GAME;
+        if (game.mode == Game.Mode.PLAY) { camYaw = game.p.yaw; camPitch = .25f; }
         Gdx.input.setCursorCatched(!autoplay && shotFile == null);
         sfx.music(game.mode == Game.Mode.FALL ? "fall" : game.mode == Game.Mode.RIDE ? (game.rideKind == 0 ? "cart" : "raft") : game.layer.name().toLowerCase());
     }
@@ -182,6 +185,7 @@ public class ThroneDown extends ApplicationAdapter {
             case GAME:
                 if (hitstop > 0) hitstop -= dt;
                 else { acc += dt; while (acc >= Game.DT) { acc -= Game.DT; fillInput(); game.tick(in); handleEvents(); if (screen != Screen.GAME) break; } }
+                if (screen == Screen.GAME && !autoplay) hintChecks();
                 if (game.mode == Game.Mode.VICTORY && game.modeT > 1.5f) { cut = new Cutscene(true); screen = Screen.ENDING; save.wins++; save.flush(); Save.deleteRun(); }
                 break;
             default: break;
@@ -216,7 +220,8 @@ public class ThroneDown extends ApplicationAdapter {
         in.moveX = mx; in.moveZ = mz;
         in.camYaw = game.mode == Game.Mode.PLAY ? camYaw : 0;
         in.aiming = (save.toggleAim ? aimToggled : aimHeld) || padAim || forceAim;
-        in.aimPitch = -camPitch * 1.1f + .18f;
+        in.aimPitch = save.camMode == CAM_FIRST ? -camPitch : -camPitch * 1.1f + .18f;
+        in.faceCamera = true;   // fixed camera: Dale always faces where you look
         in.sprint = sprintHeld || padSprint;
         in.attackHeld = attackHeld || padAttackHeld || padFireHeld && in.aiming;
     }
@@ -245,7 +250,7 @@ public class ThroneDown extends ApplicationAdapter {
         if (mp.buttonLeftStick >= 0 && c.getButton(mp.buttonLeftStick)) padSprint = true; else if (Math.abs(padMove[0]) + Math.abs(padMove[1]) < .3f) padSprint = false;
         if (screen == Screen.GAME) {
             camYaw -= padLook[0] * 2.6f * dt * save.sensitivity;
-            camPitch = MathUtils.clamp(camPitch + padLook[1] * 1.8f * dt * (save.invertY ? -1 : 1), -.35f, 1.1f);
+            camPitch = MathUtils.clamp(camPitch + padLook[1] * 1.8f * dt * (save.invertY ? -1 : 1), save.camMode == CAM_FIRST ? -1.3f : -.45f, save.camMode == CAM_FIRST ? 1.3f : 1.1f);
         } else if (screen == Screen.WHEEL) { wheelAimX = -padMove[0]; wheelAimY = padMove[1]; }
         else { // stick navigates menus with repeat
             float sy = padMove[1], sx = padMove[0];
@@ -279,7 +284,7 @@ public class ThroneDown extends ApplicationAdapter {
             case 11: in.presses |= Input.REPAIR; break;
             case 12: in.presses |= Input.NEXT_RANGED; break;
             case 13: in.presses |= Input.NEXT_BREW; break;
-            case 14: openMap(); break;
+            case 14: cycleCamera(); break;
         }
     }
     void padRelease(int i) { if (i == 6 && screen == Screen.WHEEL) closeWheel(); }
@@ -327,7 +332,8 @@ public class ThroneDown extends ApplicationAdapter {
                 case com.badlogic.gdx.Input.Keys.Z: in.presses |= Input.EAT; break;
                 case com.badlogic.gdx.Input.Keys.G: in.presses |= Input.NEXT_BREW; break;
                 case com.badlogic.gdx.Input.Keys.X: in.presses |= Input.REPAIR; break;
-                case com.badlogic.gdx.Input.Keys.V: in.presses |= Input.NEXT_RANGED; break;
+                case com.badlogic.gdx.Input.Keys.V: cycleCamera(); break;
+                case com.badlogic.gdx.Input.Keys.B: in.presses |= Input.NEXT_RANGED; break;
                 case com.badlogic.gdx.Input.Keys.TAB: openWheel(); break;
                 case com.badlogic.gdx.Input.Keys.M: if (game.mode == Game.Mode.PLAY) openMap(); break;
                 case com.badlogic.gdx.Input.Keys.J: openJournal(); break;
@@ -375,7 +381,7 @@ public class ThroneDown extends ApplicationAdapter {
             if (!Gdx.input.isCursorCatched()) return;
             float s = .0032f * save.sensitivity;
             camYaw -= Gdx.input.getDeltaX() * s;
-            camPitch = MathUtils.clamp(camPitch + Gdx.input.getDeltaY() * s * (save.invertY ? -1 : 1), -.35f, 1.1f);
+            camPitch = MathUtils.clamp(camPitch + Gdx.input.getDeltaY() * s * (save.invertY ? -1 : 1), save.camMode == CAM_FIRST ? -1.3f : -.45f, save.camMode == CAM_FIRST ? 1.3f : 1.1f);
         }
     }
     void mouseToUi(int x, int y) { tmpV.set(x, y, 0); hudView.unproject(tmpV); ui.in.mx = tmpV.x; ui.in.my = tmpV.y; }
@@ -393,37 +399,56 @@ public class ThroneDown extends ApplicationAdapter {
         }
         Mob lock = game.lockTarget();
         boolean aiming = in.aiming && screen == Screen.GAME;
-        if (lock != null) { camYaw = lerpAngle(camYaw, MathUtils.atan2(lock.x - p.x, lock.z - p.z), Math.min(1, 6 * dt)); camPitch += (.28f - camPitch) * Math.min(1, 3 * dt); }
-        float wantDist = aiming ? 3.0f : lock != null && lock.def.boss() ? 9f : 6.5f;
-        if (screen == Screen.CAMP) wantDist = 4.5f;
-        camDist += (wantDist - camDist) * Math.min(1, 8 * dt);
-        camTarget.set(p.x, p.y + (p.state == PState.DODGE ? 1.1f : 1.55f), p.z);
+        int mode = save.camMode;
+        // lock-on turns the view toward the target, but the player keeps pitch and the distance never changes
+        if (lock != null) camYaw = lerpAngle(camYaw, MathUtils.atan2(lock.x - p.x, lock.z - p.z), Math.min(1, 5 * dt));
+        // smooth only the height of the follow point, so bumps and steps don't shake the view
+        float ty = p.y + (mode == CAM_FIRST ? 1.62f : p.state == PState.DODGE ? 1.2f : 1.6f);
+        camSmoothY = Math.abs(camSmoothY - ty) > 4 ? ty : camSmoothY + (ty - camSmoothY) * Math.min(1, 14 * dt);
         float cp = MathUtils.cos(camPitch), sp = MathUtils.sin(camPitch), fx = MathUtils.sin(camYaw), fz = MathUtils.cos(camYaw);
-        float side = aiming ? -.9f : 0, rx = -fz * side, rz = fx * side;
-        float d = camDist;
-        for (float s = .5f; s <= camDist; s += .25f) {
+        if (mode == CAM_FIRST) {
+            cam.position.set(p.x + fx * .18f, camSmoothY, p.z + fz * .18f);
+            cam.direction.set(fx * cp, -sp, fz * cp).nor(); cam.up.set(0, 1, 0);
+            cam.near = .05f; cam.far = 115; cam.fieldOfView = aiming ? 55 : 72;
+            cam.update(); listener(p.x, p.y, p.z, camYaw); return;
+        }
+        camTarget.set(p.x, camSmoothY, p.z);
+        // fixed rig per mode: distance and shoulder offset only change when you aim
+        float want = aiming ? 2.6f : mode == CAM_CLOSE ? 3.4f : 7f;
+        float side = aiming ? -.85f : mode == CAM_CLOSE ? -.7f : 0;   // negative = right shoulder
+        float rx = -fz * side, rz = fx * side;
+        // how far back can the camera go before it hits ground or a trunk?
+        float clear = want;
+        for (float s = .5f; s <= want; s += .25f) {
             float x = camTarget.x - fx * cp * s + rx, z = camTarget.z - fz * cp * s + rz, y = camTarget.y + sp * s;
-            if (game.terrain.height(x, z) + .35f > y) { d = Math.max(.8f, s - .3f); break; }
+            if (game.terrain.height(x, z) + .35f > y) { clear = Math.max(.8f, s - .3f); break; }
         }
         float ex = -fx, ez = -fz;
         for (Prop pr : game.props) {
-            if (pr.cr <= 0) continue;
+            if (pr.cr <= 0 || Math.abs(pr.x - p.x) > want + 10 || Math.abs(pr.z - p.z) > want + 10) continue;
             float ox = pr.x - (camTarget.x + rx), oz = pr.z - (camTarget.z + rz);
-            float along = ox * ex + oz * ez, horiz = d * cp;
-            if (along < .3f || along > horiz + pr.cr) continue;
+            float along = ox * ex + oz * ez;
+            if (along < .3f || along > clear * cp + pr.cr) continue;
             float px = ox - ex * along, pz = oz - ez * along, rr = pr.cr + .45f;
-            if (px * px + pz * pz < rr * rr) d = Math.max(.9f, Math.min(d, (along - rr) / Math.max(.2f, cp)));
+            if (px * px + pz * pz < rr * rr) clear = Math.max(.9f, Math.min(clear, (along - rr) / Math.max(.2f, cp)));
         }
+        // pull in fast when blocked, ease back out slowly: no snapping
+        camDist += (clear - camDist) * Math.min(1, (clear < camDist ? 18 : 3) * dt);
+        float d = camDist;
         cam.position.set(camTarget.x - fx * cp * d + rx, camTarget.y + sp * d, camTarget.z - fz * cp * d + rz);
         float gh = game.terrain.height(cam.position.x, cam.position.z) + .4f;
         if (cam.position.y < gh) cam.position.y = gh;
         cam.up.set(0, 1, 0);
-        tmpV.set(camTarget).add(fx * 6, -sp * 2.2f + (aiming ? .4f : 0), fz * 6).add(rx, 0, rz);
+        tmpV.set(camTarget).add(fx * 8, -sp * 3f + (mode == CAM_CLOSE || aiming ? .25f : 0), fz * 8).add(rx, 0, rz);
         cam.lookAt(tmpV);
-        cam.near = .1f; cam.far = 115; cam.fieldOfView = aiming ? 52 : 66;
+        cam.near = .1f; cam.far = 115; cam.fieldOfView = aiming ? 52 : mode == CAM_CLOSE ? 62 : 66;
         cam.update();
         listener(p.x, p.y, p.z, camYaw);
     }
+    static final int CAM_CLOSE = 0, CAM_FAR = 1, CAM_FIRST = 2;
+    static final String[] CAM_NAMES = {"Close (over the shoulder)", "Far (chase)", "First person"};
+    float camSmoothY;
+    void cycleCamera() { save.camMode = (save.camMode + 1) % 3; save.flush(); ui.toast("Camera: " + CAM_NAMES[save.camMode], 0); sfx.play("ui_toggle"); }
     void listener(float x, float y, float z, float yaw) { sfx.lx = x; sfx.ly = y; sfx.lz = z; sfx.lyaw = yaw; }
     static float lerpAngle(float a, float b, float t) { return a + Game.angDiff(b, a) * t; }
 
@@ -456,7 +481,8 @@ public class ThroneDown extends ApplicationAdapter {
                 case Game.E_PICKUP: {
                     int kind = e.a / 1000, v = e.a % 1000;
                     sfx.at(kind == Game.K_WEAPON ? "pickup_weapon" : kind == Game.K_MAT && Mat.values()[v].kind.equals("herb") ? "herb" : "pickup", e.x, e.y, e.z, 1);
-                    if (kind == Game.K_WEAPON) ui.toast("Picked up " + Weapon.values()[v].label, 0);
+                    if (kind == Game.K_WEAPON) { ui.toast("Picked up " + Weapon.values()[v].label, 0); if (!Weapon.values()[v].melee) hud.hint(Hud.H_RANGED); }
+                    if (kind == Game.K_MAT) hud.hint(Hud.H_MATS);
                     else if (kind == Game.K_AMMO) ui.toast("+ " + Ammo.values()[v].label, 0);
                     else if (kind == Game.K_BREW) ui.toast("+ " + Brew.values()[v].label, 0);
                     else if (kind == Game.K_MAT) ui.toast("+ " + Mat.values()[v].label + "  (" + p.mats[v] + ")", 0);
@@ -469,8 +495,8 @@ public class ThroneDown extends ApplicationAdapter {
                 case Game.E_JOB_DONE: sfx.play("ui_reward"); hud.banner("SIDE JOB DONE", Theme.ACCENT); ui.toast("Reward: " + Job.values()[e.a].reward, 2); break;
                 case Game.E_CRAFT: sfx.play(e.a == Items.R_BREW ? "brew" : "craft"); ui.toast(e.a == 9 ? "Reinforced" : "Crafted", 0); break;
                 case Game.E_NOTE: if (e.a != 0 || game.time > 5) ui.toast("New journal entry (J)", 2); break;
-                case Game.E_DISCOVER: ui.toast(e.a == Game.T_PORTA ? "Found a porta-potty camp" : "Found a camp toilet", 2); sfx.play("ui_reward"); break;
-                case Game.E_MIMIC: sfx.play("chomp"); hud.banner("IT'S A MIMIC", Theme.DANGER); addShake(.5f); break;
+                case Game.E_DISCOVER: hud.hint(Hud.H_CAMP); ui.toast(e.a == Game.T_PORTA ? "Found a porta-potty camp" : "Found a camp toilet", 2); sfx.play("ui_reward"); break;
+                case Game.E_MIMIC: hud.hint(Hud.H_MIMIC); sfx.play("chomp"); hud.banner("IT'S A MIMIC", Theme.DANGER); addShake(.5f); break;
                 case Game.E_DEATH: sfx.play("death"); hud.banner("YOU DIED", Theme.DANGER); addShake(.6f); break;
                 case Game.E_RESPAWN: sfx.play("flush"); break;
                 case Game.E_DODGE: sfx.play("dodge", .8f, 1, 0); break;
@@ -481,19 +507,19 @@ public class ThroneDown extends ApplicationAdapter {
                     if (game.mode == Game.Mode.PLAY && game.modeT < .1f) { sfx.play("crash"); addShake(1f); parts.burst(p.x, p.y, p.z, 40, 0x6B4A30, 9, .25f, 1f, 16, false); }
                     else { sfx.play("land", .5f, 1, 0); if (e.a > 10) addShake(.2f); }
                     break;
-                case Game.E_LAYER_ENTER: hud.banner(Layer.values()[e.a].label.toUpperCase(), Theme.TEXT); sfx.music(layerMusic()); artLayer = null; writeRun(); break;
+                case Game.E_LAYER_ENTER: camYaw = p.yaw; camPitch = .25f; if (e.a == 0) { hud.hint(Hud.H_MOVE); hud.hint(Hud.H_CAMERA); hud.hint(Hud.H_SWING); } if (e.a == 2) hud.hint(Hud.H_LAVA); hud.banner(Layer.values()[e.a].label.toUpperCase(), Theme.TEXT); sfx.music(layerMusic()); artLayer = null; writeRun(); break;
                 case Game.E_FALL_START: sfx.music("fall"); sfx.play("wind"); parts.clear(); break;
                 case Game.E_RIDE_START: sfx.music(e.a == 0 ? "cart" : "raft"); parts.clear(); hud.banner(e.a == 0 ? "THE OLD MINE LINE" : "THE LIGHTNING SEA", Theme.TEXT); break;
                 case Game.E_LIGHTNING: sfx.play("lightning"); flash = .6f; addShake(.4f); break;
                 case Game.E_FALL_HIT: sfx.play("fall_hit"); addShake(.6f); break;
                 case Game.E_FALL_GRAB: sfx.play("pickup"); break;
-                case Game.E_BOSS_WAKE: if (Enemy.values()[e.a].boss()) { sfx.play("roar"); sfx.music("boss"); addShake(.6f); } break;
+                case Game.E_BOSS_WAKE: if (Enemy.values()[e.a].boss()) { hud.hint(Hud.H_BOSS); sfx.play("roar"); sfx.music("boss"); addShake(.6f); } break;
                 case Game.E_BOSS_PHASE: sfx.play("roar"); ui.toast(Enemy.values()[e.a].label + " is angry now", 1); addShake(.6f); break;
                 case Game.E_BOSS_DIE: sfx.music(layerMusic()); hud.banner("VICTORY-ISH", Theme.ACCENT); break;
                 case Game.E_HOLE_OPEN: sfx.play("hole_open"); ui.toast("The way down is open. Jump in the hole.", 2); break;
                 case Game.E_THRONE: sfx.play("throne"); ui.toast("The Golden Throne. Go sit on it.", 2); break;
                 case Game.E_EXPLODE: sfx.at("explode", e.x, e.y, e.z, 1); parts.burst(e.x, e.y, e.z, 40, Art.ORANGE, 10, .3f, .6f, 6, true); parts.burst(e.x, e.y, e.z, 20, Art.BONE, 7, .14f, 1f, 16, false); addShake(.6f); break;
-                case Game.E_WINDUP: { Enemy d = Enemy.values()[e.a / 16]; sfx.at(d.boss() ? "windup_big" : "windup", e.x, e.y, e.z, .8f); break; }
+                case Game.E_WINDUP: { Enemy d = Enemy.values()[e.a / 16]; if (Game.dist2(e.x, e.z, p.x, p.z) < 324) hud.hint(Hud.H_TELL); sfx.at(d.boss() ? "windup_big" : "windup", e.x, e.y, e.z, .8f); break; }
                 case Game.E_MOB_ATTACK: { Enemy d = Enemy.values()[e.a / 16]; sfx.at(mobSound(d, AttackKind.values()[e.a % 16]), e.x, e.y, e.z, 1); break; }
                 case Game.E_SLAM: sfx.at("slam", e.x, e.y, e.z, 1); addShake(.5f); parts.burst(e.x, e.y + .2f, e.z, 30, 0x6B4A30, 10, .25f, .6f, 12, false); break;
                 case Game.E_ALERT: sfx.at("alert", e.x, e.y, e.z, .7f); break;
@@ -512,6 +538,18 @@ public class ThroneDown extends ApplicationAdapter {
         game.clearEvents();
         if (game.depthMeters() > save.deepest && game.mode == Game.Mode.PLAY) save.deepest = game.depthMeters();
     }
+    /** tutorial hints that come from what's around you rather than from one event */
+    void hintChecks() {
+        if (game.mode != Game.Mode.PLAY || !save.hints) return;
+        Player p = game.p;
+        String ih = game.interactHint();
+        if (ih != null && ih.startsWith("Take")) hud.hint(Hud.H_WEAPON);
+        if (ih != null && ih.startsWith("Sit")) hud.hint(Hud.H_CAMP);
+        if (p.hp < 45 && (p.brews[Brew.JERKY.ordinal()] + p.brews[Brew.HEALING_BREW.ordinal()]) > 0) hud.hint(Hud.H_HEAL);
+        if (game.modeT > 90) hud.hint(Hud.H_MAP);
+        for (Npc n : game.npcs) if (Game.dist2(n.x, n.z, p.x, p.z) < 144) hud.hint(Hud.H_NPC);
+    }
+
     static String fireSound(Weapon w) {
         switch (w) { case SLINGSHOT: case MAGMA_SLING: return "sling"; case PLUNGER_BOW: return "bow"; case AEROSOL_TORCH: return "aerosol"; case BIDET_BLASTER: return "bidet"; default: return "throw"; }
     }
@@ -579,7 +617,7 @@ public class ThroneDown extends ApplicationAdapter {
         batch3d.begin(cam); batch3d.render(art.drawList, env); batch3d.end();
     }
 
-    final Matrix4 mt = new Matrix4();
+    final Matrix4 mt = new Matrix4(), vmFrame = new Matrix4();
     void shaftWalls(float scroll) {
         for (int ring = -3; ring < 12; ring++) {
             float y = -ring * 4 + (scroll % 4);
@@ -621,7 +659,11 @@ public class ThroneDown extends ApplicationAdapter {
         float walkPhase = (lastWalk += p.speedNow * dtf * 1.1f);
         boolean flick = p.iframes > 0 && p.state != PState.DODGE && ((int) (time * 20) % 2 == 0);
         Matrix4 root = mt.idt().translate(p.x, p.y, p.z).rotate(Vector3.Y, p.yaw * MathUtils.radDeg);
-        if (!flick && !swap.draw("dale", 0, root, 1.8f, daleAnim(p), dtf)) {
+        boolean firstPerson = save.camMode == CAM_FIRST && game.mode == Game.Mode.PLAY && !(screen == Screen.CAMP || screen == Screen.DIALOG);
+        if (firstPerson) {
+            Matrix4 cf = vmFrame.idt().translate(cam.position).rotate(Vector3.Y, camYaw * MathUtils.radDeg).rotate(Vector3.X, camPitch * MathUtils.radDeg);
+            art.viewModel(cf, p.melee.w, p.ranged == null ? null : p.ranged.w, in.aiming, p.state, p.stateT, p.stateLen, p.combo, p.charge, walkPhase, p.speedNow, p.hurtFlash > .15f);
+        } else if (!flick && !swap.draw("dale", 0, root, 1.8f, daleAnim(p), dtf)) {
             art.flashWhite = p.hurtFlash > .15f;
             art.dale(p.x, p.y, p.z, p.yaw, p.state, p.stateT, p.stateLen, walkPhase, p.speedNow, p.combo, p.melee.w, p.ranged == null ? null : p.ranged.w,
                     in.aiming && game.mode == Game.Mode.PLAY && screen == Screen.GAME, p.charge, p.state == PState.SIT);
@@ -636,16 +678,31 @@ public class ThroneDown extends ApplicationAdapter {
         }
         for (Toilet t : game.toilets) {
             Matrix4 r = mt.idt().translate(t.x, t.y, t.z);
-            if (!swap.draw(t.kind == Game.T_GOLDEN ? "golden_throne" : "toilet", -1000 - game.toilets.indexOf(t), r, 1.2f, "idle", 0)) art.camp(t, t == game.checkpoint, time);
+            String ts = t.kind == Game.T_GOLDEN ? "golden_throne" : t.kind == Game.T_PORTA ? "porta_potty" : "toilet";
+            if (!swap.draw(ts, -1000 - game.toilets.indexOf(t), r, t.kind == Game.T_PORTA ? 2.4f : 1.2f, "idle", 0)) art.camp(t, t == game.checkpoint, time);
+            else if (t.kind == Game.T_CAMP) { art.skipToilet = true; art.camp(t, t == game.checkpoint, time); art.skipToilet = false; }
         }
-        for (Npc n : game.npcs) art.npc(n, time);
+        for (int i = 0; i < game.npcs.size(); i++) {
+            Npc n = game.npcs.get(i);
+            Matrix4 r = mt.idt().translate(n.x, n.y, n.z).rotate(Vector3.Y, n.yaw * MathUtils.radDeg);
+            float h = n.job == Job.ORACLE ? 3f : n.job == Job.ELDER ? 2.3f : 1.85f;
+            if (!swap.draw("npc_" + n.job.name().toLowerCase(), -2000 - i, r, h, "idle", dtf)) art.npc(n, time);
+        }
+        // props that have a Blender replacement are drawn here (the rest are baked into the static cache)
+        if (swap.loaded > 0) for (int i = 0; i < game.props.size(); i++) {
+            Prop pr = game.props.get(i);
+            String slot = Art.PROP_SLOTS[pr.kind];
+            if (!swap.has(slot) || Game.dist2(pr.x, pr.z, p.x, p.z) > 90 * 90) continue;
+            Matrix4 r = mt.idt().translate(pr.x, pr.y + Art.propLift(pr.kind, pr.x, pr.z), pr.z).rotate(Vector3.Y, pr.rot);
+            swap.draw(slot, -5000 - i, r, Art.PROP_H[pr.kind] * pr.s, "idle", dtf);
+        }
         for (Pickup k : game.pickups) if (!k.taken && Game.dist2(k.x, k.z, p.x, p.z) < 70 * 70) art.pickup(k, time);
         for (Proj pr : game.projs) art.proj(pr, time);
         if (game.holeOpen) art.hole(game.holeX, game.terrain.height(game.holeX, game.holeZ), game.holeZ, time);
         Mob lock = game.lockTarget();
         if (lock != null) { mt.idt().translate(lock.x, lock.y + lock.height() + .9f + MathUtils.sin(time * 6) * .1f, lock.z).rotate(Vector3.Y, time * 180); art.b(mt, Art.YELLOW, 0, 0, 0, .3f, .08f, .3f, true); }
         // floating spores in the mushroom forest
-        if (game.layer == Layer.CRUST) for (int i = 0; i < 40; i++) {
+        if (game.layer == Layer.CRUST) for (int i = 0; i < 16; i++) {
             float sx = p.x + ((i * 37) % 40 - 20) + MathUtils.sin(time * .3f + i) * 2, sz = p.z + ((i * 53) % 40 - 20) + MathUtils.cos(time * .25f + i) * 2;
             if (game.terrain.biomeAt(sx, sz) != Biome.MUSHROOM_FOREST) continue;
             mt.idt().translate(sx, game.terrain.height(sx, sz) + 1.5f + ((time * .4f + i * .37f) % 6), sz).scale(.08f, .08f, .08f); art.box(i % 3 == 0 ? Art.YELLOW : Art.CYAN, mt, true);

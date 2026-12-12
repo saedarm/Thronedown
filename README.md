@@ -15,7 +15,7 @@ Working title. Package `com.saedarm.thronedown`. Desktop only.
    - Beat the Magma Wyrm and you fall into the Core.
 5. **The Core.** Beat the Porcelain God and the Golden Throne rises. Sit on it to trigger the ending.
 
-**Every descent gets a new map.** The run seed decides where you land, where the boss sits (always across the map, never in the same place), the layout of four biome patches per layer, how hilly it is, how much water or lava there is, and where camps, herbs, loot, side-job characters and mimics go. The Crust always has a big giant mushroom forest.
+**Every descent gets a new map.** Props keep their distance from each other, so there's room to walk and see. The run seed decides where you land, where the boss sits (always across the map, never in the same place), the layout of four biome patches per layer, how hilly it is, how much water or lava there is, and where camps, herbs, loot, side-job characters and mimics go. The Crust always has a big giant mushroom forest.
 
 ## Camps (toilets)
 
@@ -125,6 +125,30 @@ People have a floating ! over their heads. Talk with E / X.
 - **Saving.** The run is written to `~/.thronedown/run.sav` at every camp rest and every time you enter a layer. **Continue** on the title screen loads it. The layer is rebuilt from the same seed, then your stats, gear, materials, armor, jobs, journal and map are restored. Pickups you took respawn ("the cave restocks"). Finishing the game deletes the save.
 - **Difficulty** (Settings → Game): Easy / Normal / Hard / Constipated. It scales monster damage (×0.4, ×0.65, ×0.9, ×1.25) and health (×0.8 to ×1.5), and changes apply immediately.
 
+## Camera
+
+The camera is locked behind Dale. Mouse (or the right stick) turns the view, and Dale always faces where you look. W/S walk forward and back, and A/D strafe. Press **V** (View on a pad) to cycle through three modes, or pick one in Settings → Game:
+
+| Mode | What it is |
+|---|---|
+| Close | Over the right shoulder, 3.4 m back |
+| Far | Centred chase view, 7 m back |
+| First person | Dale's eyes, with his hand and weapon swinging in view |
+
+The distance only changes when you aim; it doesn't zoom for lock-on or bosses. If a wall or mushroom trunk gets between you and the camera, it pulls in quickly and eases back out slowly, so it never snaps.
+
+## HUD helpers
+
+- **Minimap.** Top right, under the compass. It turns with the camera, so up is always where you're looking. It shows explored ground, camps, people, alerted monsters and the way down.
+- **Quest tracker.** Under the objective. It lists open side jobs with progress (for example "Mushroom Elder: Glowcap 3/6") and turns green when a job is ready to turn in.
+- **Objective markers.** On-screen diamonds with distance:
+  - red: the boss
+  - orange: the hole down
+  - yellow: the Golden Throne or the nearest side-job person
+  
+  Off-screen targets pin to the edge of the screen. You can turn them off in Settings → Game.
+- **Tutorial hints.** 14 one-time tips that show the first time something comes up: your first wind-up telegraph, first weapon on the ground, first camp, low health, first boss, and so on. They're saved, so each shows once. Turning hints back on in Settings → Game shows them all again.
+
 ## Combat
 
 **Melee** (left mouse / RB). Three-hit combo (×1.0, ×1.1, ×1.4). Hold after a swing, or press Q / Y, to charge a heavy hit: up to ×2.2 damage, a wider arc and big knockback. Swings auto-aim at the nearest enemy in front of you, or at your lock-on target. 10% base crit chance (×1.8). Melee weapons wear out; duct tape (X) repairs half.
@@ -153,10 +177,11 @@ People have a floating ! over their heads. Talk with E / X.
 | Interact / sit / talk | E | X |
 | Lock on | middle mouse / R | R3 |
 | Weapon wheel | hold Tab | hold LB |
-| Next melee / ranged | wheel / V | D-pad left |
+| Next melee / ranged | mouse wheel / B | D-pad left |
+| Switch camera | V | View |
 | Quick brew use / cycle | Z / G | D-pad up / right |
 | Duct tape repair | X | D-pad down |
-| Map / journal | M / J | View |
+| Map / journal | M / J | pause menu |
 | Pause | Esc | Start |
 | Pixel size / dither | F12 / F11 | |
 
@@ -202,14 +227,18 @@ I checked the screens at 1280×720, 1920×1080 and 3840×2160.
 
 **Placeholder art (`Art.java`).** Every model is coloured boxes, posed procedurally. That covers Dale with all his armor, every enemy and variant, the mimic, NPCs, camps, 23 biome prop types and the ride scenes. Static props are merged into one `ModelCache` per layer.
 
-**Blender models (`ModelSwap.java`).** Put `assets/models/<slot>.glb` (or `.gltf`) in, with no code change. It loads with gdx-gltf 2.3.0 and draws with PBR into the same pixel framebuffer. The model is scaled to the expected height, feet on the ground, facing +Z. If it has animations named `idle walk run attack heavy dodge hurt die sit`, they play from game state. I tested the path with a generated `dale.glb`.
+**Blender models (`ModelSwap.java`).** Put `assets/models/<slot>.glb` (or `.gltf`) in, with no code change. It loads with gdx-gltf 2.3.0 and draws with PBR into the same pixel framebuffer. Each model is scaled to its expected height, with its lowest point on the ground. If it has animations named `idle walk run attack heavy dodge hurt die sit`, they play from game state.
 
-| Slot names | |
-|---|---|
-| `dale`, `toilet`, `golden_throne` | |
-| every enemy, lowercase | `cave_rat mole_man spore_spitter mole_king raptor pterodactyl triceratops big_tina magma_salamander lava_beetle fire_bat magma_wyrm crystal_golem floating_jelly toilet_mimic porcelain_god` |
+There are slots for:
+- Dale and every enemy
+- the four NPCs (`npc_elder`, `npc_geologist`, `npc_hank`, `npc_oracle`)
+- the toilet, porta-potty and Golden Throne
+- all 23 weapons (`w_<name>`)
+- all 23 prop types (`prop_<kind>`)
 
-Weapons, NPCs and props are still boxes only.
+I tested it with generated GLBs for a weapon, a prop, an NPC and the toilet.
+
+**[docs/BLENDER_GUIDE.md](docs/BLENDER_GUIDE.md)** is the full guide, organised by asset type. It covers every slot with its height, realistic-quality budgets, the Claude + MCP workflow for one asset, the order to build them in, the code a realistic look still needs, and where to go next.
 
 ## Running it
 
@@ -226,6 +255,7 @@ Debug flags:
 | `--layer N` | warp into layer 0–3 |
 | `--boss` | with `--layer`, start at the arena edge |
 | `--ride 0/1` | test the mine cart / raft |
+| `--cam 0/1/2` | close / far / first-person camera for this run |
 | `--autoplay` | a bot plays |
 | `--intro-at S` | start the cutscene at S seconds |
 | `--screen title/pause/settings/camp/journal/map/wheel/hud/dialog/modal/credits` | open a menu with sample data |

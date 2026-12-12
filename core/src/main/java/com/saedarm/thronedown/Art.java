@@ -41,7 +41,18 @@ public final class Art implements Disposable {
     private final Vector3 v = new Vector3();
     public boolean flashWhite;          // hurt flash: everything drawn while true is white
     public int tint = -1;
-    public Items.Armor[] wear;           // Dale's armor for the next dale() call (null = bathrobe)
+    public Items.Armor[] wear;
+    public ModelSwap swap;                 // Blender replacements (weapons, props); null = boxes only
+    private int swapKey;
+    public boolean skipToilet;
+    public static final String[] PROP_SLOTS = {"prop_mushroom", "prop_giant_mushroom", "prop_stalagmite", "prop_boulder", "prop_crystals", "prop_bones", "prop_ribs",
+            "prop_fern", "prop_rock", "prop_nest", "prop_float_rock", "prop_lily", "prop_spike", "prop_basalt", "prop_vent", "prop_big_crystal", "prop_geode",
+            "prop_float_crystal", "prop_spiral", "prop_toilet_statue", "prop_pipe", "prop_swamp_shroom", "prop_dune_rock"};
+    /** standing height in metres at prop scale 1, used to size a Blender replacement */
+    public static final float[] PROP_H = {3.5f, 9f, 4.5f, 1.5f, 1f, .5f, 3.4f, 4f, 1.5f, .6f, 2f, .3f, 3.5f, 4f, .7f, 3f, 1.5f, 2.2f, 4f, 3f, .8f, 2.7f, 1.2f};
+    /** floating props hover this far above the ground (the .glb is normalised to sit at its origin) */
+    public static float propLift(int kind, float x, float z) { return kind == Game.PR_FLOAT_ROCK || kind == Game.PR_FLOAT_CRYSTAL ? 6 + ((int) (Math.abs(x * 7 + z * 13)) % 6) : 0; }
+    public static float weaponLen(Weapon w) { return w.melee ? w.reach * .45f + .1f : .6f; }           // Dale's armor for the next dale() call (null = bathrobe)
 
     // layer statics
     private Model terrainModel, liquidModel;
@@ -65,7 +76,7 @@ public final class Art implements Disposable {
     }
 
     public void begin() {
-        drawList.clear();
+        drawList.clear(); swapKey = 0;
         for (IntMap.Entry<Integer> e : poolUsed.entries()) e.value = 0;
         poolUsed.clear();
     }
@@ -192,6 +203,7 @@ public final class Art implements Disposable {
 
     private final Matrix4 pm = new Matrix4();
     void prop(Layer l, Prop p, Random r) {
+        if (swap != null && swap.has(PROP_SLOTS[p.kind])) return;   // drawn per frame from the .glb instead
         Matrix4 base = pm.idt().translate(p.x, p.y, p.z).rotate(Vector3.Y, p.rot).scale(p.s, p.s, p.s);
         switch (p.kind) {
             case Game.PR_MUSHROOM: mushroom(base, r.nextInt(3), r); break;
@@ -271,7 +283,7 @@ public final class Art implements Disposable {
         int col = g.layer == Layer.MANTLE ? 0x3A2F3B : g.layer == Layer.CORE ? PURPLE : DKGREY;
         float cy = 30;
         Matrix4 c = new Matrix4();
-        for (int k = 0; k < 360; k++) {
+        for (int k = 0; k < 200; k++) {
             float a = r.nextFloat() * 6.283f, d = (float) Math.sqrt(r.nextFloat()) * (Terrain.R - 4);
             float x = MathUtils.cos(a) * d, z = MathUtils.sin(a) * d;
             float len = 3 + r.nextFloat() * 9, w = .8f + r.nextFloat() * 1.8f;
@@ -383,6 +395,7 @@ public final class Art implements Disposable {
 
     /** Weapon in a frame whose origin is the grip and +Y runs along the weapon. */
     public void weapon(Matrix4 f, Weapon w, float glow) {
+        if (swap != null) { String slot = "w_" + w.name().toLowerCase(); if (swap.has(slot)) { swap.draw(slot, 200000 + swapKey++, f, weaponLen(w), "idle", 0); return; } }
         switch (w) {
             case TOILET_SEAT:
                 b(f, PORC, 0, .45f, 0, .5f, .08f, .08f); b(f, PORC, 0, .95f, 0, .5f, .08f, .08f);
@@ -402,6 +415,32 @@ public final class Art implements Disposable {
             case MAGMA_SLING: b(f, DKBROWN, 0, .15f, 0, .06f, .3f, .06f); b(f, ORANGE, 0, .35f, 0, .16f, .16f, .16f, true); break;
             default: break;
         }
+    }
+
+    /** First-person view model: Dale's hand and whatever he's holding, swinging with the attack state. */
+    private final Matrix4 vm = new Matrix4();
+    public void viewModel(Matrix4 camFrame, Weapon melee, Weapon ranged, boolean aiming, PState st, float t, float len, int combo, float charge, float walk, float speed, boolean flash) {
+        flashWhite = flash;
+        float bob = MathUtils.sin(walk * 2.2f) * .025f * Math.min(1, speed / 6f), sway = MathUtils.cos(walk * 1.1f) * .02f * Math.min(1, speed / 6f);
+        float rx = -55, rz = 10, ox = -.3f + sway, oy = -.26f + bob, oz = .6f;
+        float f = len > 0 ? Math.min(1, t / len) : 0;
+        switch (st) {
+            case SWING: { float k = f < .35f ? -f / .35f : (f - .35f) / .3f; k = MathUtils.clamp(k, -1, 1);
+                if (combo == 1) { rz = 10 - 70 * k; ox += .12f * k; } else if (combo == 2) { rx = -55 + 80 * k; } else { rz = 10 + 70 * k; ox -= .12f * k; } break; }
+            case CHARGE: rx = -95 + MathUtils.sin(t * 50) * 2 * charge; oy += .08f; break;
+            case HEAVY: rx = MathUtils.lerp(-110, 40, MathUtils.clamp((f - .3f) / .3f, 0, 1)); break;
+            case DODGE: oy -= .3f; break;
+            case EAT: rx = -10; ox += .15f; oy += .1f; break;
+            default: break;
+        }
+        Weapon w = aiming && ranged != null ? ranged : melee;
+        if (aiming) { rx = -80; ox = -.18f; oy = -.26f; }
+        vm.set(camFrame).translate(ox, oy, oz).rotate(Vector3.Z, rz).rotate(Vector3.X, rx).scale(.4f, .4f, .4f);
+        b(vm, SKIN, 0, -.05f, 0, .1f, .12f, .1f);                                   // the hand
+        Matrix4 arm = tmp.set(vm).translate(0, -.25f, -.02f); b(arm, ROBE, 0, 0, 0, .14f, .4f, .14f);
+        if (st != PState.EAT && w != null && w != Weapon.FISTS) weapon(vm, w, 0);
+        if (st == PState.EAT) b(vm, DKBROWN, 0, .08f, 0, .1f, .28f, .1f);
+        flashWhite = false;
     }
 
     public void toilet(float x, float y, float z, float yaw, boolean golden, boolean lit, boolean noSeat) {
@@ -655,8 +694,8 @@ public final class Art implements Disposable {
                 hand.set(tmp).translate(0, -.4f, 0).rotate(Vector3.Z, 20);
                 weapon(hand, k.w, 0);
                 tmp.idt().translate(k.x, k.y, k.z);
-                b(tmp, YELLOW, 0, 2.5f, 0, .06f, 5f, .06f, true);
-                b(tmp, YELLOW, 0, .02f, 0, 1f, .04f, 1f, true);
+                b(tmp, YELLOW, 0, 1.4f, 0, .05f, 2.8f, .05f, true);
+                b(tmp, YELLOW, 0, .02f, 0, .8f, .03f, .8f, true);
                 break;
             case Game.K_SLIPPER:
                 b(tmp, SLIPPER, 0, -.2f, 0, .26f, .1f, .4f, true); b(tmp, WHITE, 0, -.12f, -.05f, .2f, .05f, .2f);
@@ -677,7 +716,7 @@ public final class Art implements Disposable {
                 else if (m == Items.Mat.PORCELAIN_SHARD) { b(tmp, PORC, 0, -.1f, 0, .3f, .06f, .22f); b(tmp, PORC2, .1f, -.06f, .05f, .14f, .06f, .14f); }
                 else if (m == Items.Mat.DUCT_TAPE) { b(tmp, GREY, 0, 0, 0, .4f, .16f, .4f); b(tmp, DKGREY, 0, 0, 0, .18f, .17f, .18f); }
                 else if (m == Items.Mat.BONE) { b(tmp, BONE, 0, -.2f, 0, .12f, .12f, .6f); b(tmp, BONE, 0, -.2f, .3f, .22f, .16f, .1f); }
-                else { b(tmp, partColor(m), 0, -.15f, 0, .32f, .2f, .32f, m.kind.equals("boss")); b(tmp, YELLOW, 0, 1.6f, 0, .04f, 2.6f, .04f, true); }
+                else b(tmp, partColor(m), 0, -.15f, 0, .32f, .2f, .32f, m.kind.equals("boss"));
                 break;
             }
         }
@@ -732,7 +771,7 @@ public final class Art implements Disposable {
             if (active) b(tmp, CYAN, 0, 2.9f + MathUtils.sin(time * 3) * .08f, 0, .2f, .2f, .2f, true);
             return;
         }
-        toilet(t.x, t.y, t.z, 0, false, active, false);
+        if (!skipToilet) toilet(t.x, t.y, t.z, 0, false, active, false);
         root(tmp, t.x, t.y, t.z, 0, 1);
         // tent behind
         limb(tmp, 0xB55088, -1.1f, 0, -1.8f, 0, 0, -35, 0, 1.1f, 0, .08f, 2.4f, 2.4f);

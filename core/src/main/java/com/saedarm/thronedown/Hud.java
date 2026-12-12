@@ -18,6 +18,145 @@ public final class Hud {
     final Vector3 v = new Vector3();
     Hud(ThroneDown td) { this.td = td; this.ui = td.ui; }
 
+    // ------------------------------------------------------------------ tutorial hints (one time each, saved)
+    static final int H_MOVE = 0, H_SWING = 1, H_TELL = 2, H_WEAPON = 3, H_MATS = 4, H_CAMP = 5, H_HEAL = 6, H_RANGED = 7, H_BOSS = 8, H_MAP = 9, H_LAVA = 10, H_MIMIC = 11, H_NPC = 12, H_CAMERA = 13;
+    static final String[][] HINTS = {
+            {"WASD to move, mouse to look. Space jumps, Shift sprints.", "Left stick to move, right stick to look. A jumps, L3 sprints."},
+            {"Left click to swing. Keep holding after a swing for a heavy hit.", "RB to swing. Keep holding after a swing for a heavy hit."},
+            {"A yellow ! means an attack is coming. Roll with Ctrl when it turns red.", "A yellow ! means an attack is coming. Roll with B when it turns red."},
+            {"E picks up weapons. Hold Tab for the backpack wheel.", "X picks up weapons. Hold LB for the backpack wheel."},
+            {"Herbs, monster parts and junk get crafted into brews, weapons and armor at camp toilets.", "Herbs, monster parts and junk get crafted into brews, weapons and armor at camp toilets."},
+            {"Sit on a camp toilet (E) to save, heal and craft. Monsters come back when you rest.", "Sit on a camp toilet (X) to save, heal and craft. Monsters come back when you rest."},
+            {"Z uses your quick brew. Jerky heals 35.", "D-pad up uses your quick brew. Jerky heals 35."},
+            {"Hold right click to aim, left click to fire. F fires without aiming.", "Hold LT to aim, RT to fire."},
+            {"Bosses get angry at half health. Lock on with middle mouse or R.", "Bosses get angry at half health. Lock on with R3."},
+            {"M opens the map. The tracker under your objective lists your side jobs.", "The map is in the pause menu. The tracker under your objective lists your side jobs."},
+            {"Lava burns. Fire Salve and Rubber Boots help.", "Lava burns. Fire Salve and Rubber Boots help."},
+            {"Some toilets bite. Mimics drop teeth for the Porcelain Greatsword.", "Some toilets bite. Mimics drop teeth for the Porcelain Greatsword."},
+            {"People with a ! over their head have side jobs. Talk with E.", "People with a ! over their head have side jobs. Talk with X."},
+            {"V switches the camera: close, far, or first person.", "View switches the camera: close, far, or first person."},
+    };
+    final com.badlogic.gdx.utils.IntArray hintQueue = new com.badlogic.gdx.utils.IntArray(); float hintT; int hintNow = -1;
+    void hint(int id) {
+        if (!td.save.hints || (td.save.hintsSeen & (1L << id)) != 0 || hintNow == id || hintQueue.contains(id)) return;
+        hintQueue.add(id);
+    }
+    void drawHint(float dt) {
+        if (hintNow < 0 && hintQueue.size > 0) { hintNow = hintQueue.removeIndex(0); hintT = 0; td.save.hintsSeen |= 1L << hintNow; td.save.flush(); ui.sfx("ui_open"); }
+        if (hintNow < 0) return;
+        hintT += dt;
+        if (hintT > 7.5f) { hintNow = -1; return; }
+        float a = Math.min(1, hintT / .2f) * Math.min(1, (7.5f - hintT) / .3f);
+        String t = HINTS[hintNow][td.usingPad() ? 1 : 0];
+        float w = Math.min(1200, ui.width(ui.body, t) + 136), x = ui.W / 2 - w / 2, y = 280;
+        ui.rect(x, y, w, 72, Theme.SURFACE, .94f * a); ui.rect(x, y, 8, 72, Theme.ACCENT, a);
+        ui.text(ui.dispSmall, "TIP", x + 32, y + 36, Theme.ACCENT, 0, a);
+        ui.text(ui.body, t, x + 96, y + 36, Theme.TEXT, 0, a);
+    }
+
+    // ------------------------------------------------------------------ minimap (heading-up, top-right under the compass)
+    static final float MINI = 240, MINI_R = 34;   // px, metres shown from centre to edge
+    final com.badlogic.gdx.math.Rectangle clip = new com.badlogic.gdx.math.Rectangle(), sciss = new com.badlogic.gdx.math.Rectangle();
+    float miniRebuild;
+    void minimap(Game g, float dt) {
+        float x = ui.W - Theme.MARGIN_X - MINI, y = ui.H - 64 - 64 - 16 - MINI;
+        miniRebuild -= dt;
+        if (miniRebuild <= 0 || td.mapView.texture() == null) { td.mapView.build(g); miniRebuild = 1.5f; }
+        ui.rect(x - 4, y - 4, MINI + 8, MINI + 8, Theme.SURFACE, .85f);
+        ui.batch.flush();
+        clip.set(x, y, MINI, MINI);
+        com.badlogic.gdx.scenes.scene2d.utils.ScissorStack.calculateScissors(td.hudView.getCamera(), td.hudView.getScreenX(), td.hudView.getScreenY(), td.hudView.getScreenWidth(), td.hudView.getScreenHeight(), ui.batch.getTransformMatrix(), clip, sciss);
+        if (com.badlogic.gdx.scenes.scene2d.utils.ScissorStack.pushScissors(sciss)) {
+            float k = MINI / (2 * MINI_R);                       // px per metre
+            float span = MINI_R * 2 * 1.45f;                     // metres of map to cover the rotated square
+            com.badlogic.gdx.graphics.Texture tex = td.mapView.texture();
+            int S = MapView.S;
+            float cxp = (S - 1) - (g.p.x + Terrain.R) / Terrain.CELL, cyp = (S - 1) - (g.p.z + Terrain.R) / Terrain.CELL;   // pixmap coords
+            int src = Math.round(span / Terrain.CELL);
+            miniRegion.setTexture(tex);
+            miniRegion.setRegion(Math.round(cxp - src / 2f), Math.round(cyp - src / 2f), src, src);
+            float size = span * k, rot = -td.camYaw * MathUtils.radDeg;
+            ui.batch.setColor(1, 1, 1, .95f);
+            ui.batch.draw(miniRegion, x + MINI / 2 - size / 2, y + MINI / 2 - size / 2, size / 2, size / 2, size, size, 1, 1, rot);
+            // markers
+            for (Toilet t : g.toilets) if (t.found) miniMark(g, x, y, t.x, t.z, t.kind == Game.T_GOLDEN ? Theme.ACCENT : Theme.PRIMARY, t == g.checkpoint ? 12 : 9, k);
+            for (Npc n : g.npcs) if (MapView.seen(g, n.x, n.z)) miniMark(g, x, y, n.x, n.z, Theme.ACCENT, 9, k);
+            for (Mob m : g.mobs) if (m.alerted && m.state != MState.DEAD && !(m.def == Enemy.TOILET_MIMIC)) miniMark(g, x, y, m.x, m.z, Theme.DANGER, m.def.boss() ? 12 : 6, k);
+            if (g.holeOpen) miniMark(g, x, y, g.holeX, g.holeZ, Theme.SECONDARY, 12, k);
+            ui.batch.flush();
+            com.badlogic.gdx.scenes.scene2d.utils.ScissorStack.popScissors();
+        }
+        // Dale in the middle, always facing up
+        float cx = x + MINI / 2, cy = y + MINI / 2;
+        ui.rect(cx - 6, cy - 6, 12, 12, Theme.TEXT); ui.rect(cx - 3, cy + 6, 6, 8, Theme.TEXT);
+        ui.text(ui.caption, "N", cx + MathUtils.sin(td.camYaw) * (MINI / 2 - 14), cy + MathUtils.cos(td.camYaw) * (MINI / 2 - 14), Theme.MUTED, 1);
+    }
+    final com.badlogic.gdx.graphics.g2d.TextureRegion miniRegion = new com.badlogic.gdx.graphics.g2d.TextureRegion();
+    void miniMark(Game g, float x, float y, float wx, float wz, Color c, float s, float k) {
+        float mx = -(wx - g.p.x), my = wz - g.p.z;                 // map axes: right = -x, up = +z
+        float a = -td.camYaw, ca = MathUtils.cos(a), sa = MathUtils.sin(a);
+        float rx = mx * ca - my * sa, ry = mx * sa + my * ca;
+        float px = x + MINI / 2 + rx * k, py = y + MINI / 2 + ry * k;
+        boolean edge = Math.abs(rx * k) > MINI / 2 - 6 || Math.abs(ry * k) > MINI / 2 - 6;
+        if (edge) { px = MathUtils.clamp(px, x + 6, x + MINI - 6); py = MathUtils.clamp(py, y + 6, y + MINI - 6); s *= .8f; }
+        ui.rect(px - s / 2 - 1, py - s / 2 - 1, s + 2, s + 2, Theme.BG); ui.rect(px - s / 2, py - s / 2, s, s, c);
+    }
+
+    // ------------------------------------------------------------------ quest tracker + objective markers
+    void tracker(Game g) {
+        java.util.ArrayList<String> lines = new java.util.ArrayList<>(); java.util.ArrayList<Boolean> ready = new java.util.ArrayList<>();
+        for (Job j : Job.values()) {
+            if (g.jobState[j.ordinal()] != 1) continue;
+            if (j.want == null) { lines.add(j.label + ": find it in the dino nests"); ready.add(false); continue; }
+            int have = g.p.mats[j.want.ordinal()];
+            lines.add(j.who + ": " + j.want.label + " " + Math.min(have, j.count) + "/" + j.count + (j.layer != g.layer.ordinal() ? " (" + Layer.values()[j.layer].label + ")" : ""));
+            ready.add(have >= j.count);
+        }
+        if (lines.isEmpty()) return;
+        float x = Theme.MARGIN_X, h = 40 + lines.size() * 32, y = ui.H - 64 - 126 - 12 - h;
+        ui.rect(x, y, 560, h, Theme.SURFACE, .5f);
+        ui.text(ui.caption, "SIDE JOBS", x + 24, y + h - 20, Theme.MUTED, 0);
+        for (int i = 0; i < lines.size(); i++) {
+            float ly = y + h - 52 - i * 32;
+            ui.rect(x + 24, ly - 6, 12, 12, ready.get(i) ? Theme.SUCCESS : Theme.ACCENT);
+            ui.text(ui.caption, lines.get(i) + (ready.get(i) ? "  - ready to turn in" : ""), x + 48, ly, ready.get(i) ? Theme.SUCCESS : Theme.TEXT, 0);
+        }
+    }
+    final Vector3 mv = new Vector3();
+    void markers(Game g, PerspectiveCamera cam, int bw, int bh) {
+        if (!td.save.markers) return;
+        if (g.layer == Layer.CORE && g.bossDead) { for (Toilet t : g.toilets) if (t.kind == Game.T_GOLDEN) marker(cam, bw, bh, t.x, t.y + 2, t.z, Theme.ACCENT, "THRONE"); }
+        else if (g.holeOpen) marker(cam, bw, bh, g.holeX, g.terrain.height(g.holeX, g.holeZ) + 2, g.holeZ, Theme.SECONDARY, "WAY DOWN");
+        else if (g.boss != null && !g.bossDead) marker(cam, bw, bh, g.boss.x, g.boss.y + g.boss.height() + 1, g.boss.z, Theme.DANGER, "BOSS");
+        // tracked side job: the nearest person here whose job is open
+        Npc best = null; float bd = 1e9f;
+        for (Npc n : g.npcs) { if (g.jobState[n.job.ordinal()] == 2) continue; if (g.jobState[n.job.ordinal()] == 0 && !MapView.seen(g, n.x, n.z)) continue;
+            float d = Game.dist2(n.x, n.z, g.p.x, g.p.z); if (d < bd) { bd = d; best = n; } }
+        if (best != null) marker(cam, bw, bh, best.x, best.y + 3.4f, best.z, Theme.ACCENT, best.job.who.toUpperCase());
+    }
+    void marker(PerspectiveCamera cam, int bw, int bh, float wx, float wy, float wz, Color c, String label) {
+        Game g = td.game;
+        float dist = (float) Math.sqrt(Game.dist2(wx, wz, g.p.x, g.p.z));
+        if (dist < 6) return;
+        mv.set(wx, wy, wz); cam.project(mv, 0, 0, bw, bh);
+        boolean behind = mv.z > 1 || cam.direction.dot(wx - cam.position.x, wy - cam.position.y, wz - cam.position.z) < 0;
+        float sx = mv.x * ui.W / bw, sy = mv.y * ui.H / bh;
+        float m = 96, top = ui.H - 220, bottom = 200;
+        boolean off = behind || sx < m || sx > ui.W - m || sy < bottom || sy > top;
+        if (off) {
+            // pin to the screen edge in the direction of the target
+            float ang = Game.angDiff(MathUtils.atan2(wx - g.p.x, wz - g.p.z), td.camYaw);
+            float dx = -MathUtils.sin(ang), dy = MathUtils.cos(ang);
+            float tx = (ui.W / 2 - m) / Math.max(.001f, Math.abs(dx)), ty = ((top - bottom) / 2) / Math.max(.001f, Math.abs(dy));
+            float t = Math.min(tx, ty);
+            sx = ui.W / 2 + dx * t; sy = (top + bottom) / 2 + dy * t;
+        }
+        float s = off ? 14 : 18;
+        ui.batch.setColor(Theme.BG); ui.batch.draw(ui.white, sx - s / 2 - 3, sy - s / 2 - 3, s / 2 + 3, s / 2 + 3, s + 6, s + 6, 1, 1, 45);
+        ui.batch.setColor(c); ui.batch.draw(ui.white, sx - s / 2, sy - s / 2, s / 2, s / 2, s, s, 1, 1, 45);
+        ui.text(ui.caption, (off ? "" : label + "  ") + Math.round(dist) + " m", sx, sy - 26, c, 1);
+    }
+
     void number(float x, float y, float z, String t, boolean crit) { if (nums.size() > 24) { nums.remove(0); numText.remove(0); } nums.add(new float[]{x, y, z, 0, crit ? 1 : 0}); numText.add(t); }
     void banner(String s, Color c) { banner = s; bannerT = 3f; bannerCol = c; }
     void hurt(float x, float z) { hurtDirT = .6f; hurtX = x; hurtZ = z; hpFlash = .08f; }
@@ -55,8 +194,8 @@ public final class Hud {
         ui.text(ui.caption, String.format("%,d m", g.depthMeters()), Theme.MARGIN_X + 536, H - 64 - 28, Theme.MUTED, 2);
         ui.text(ui.dispSmall, objective().toUpperCase(), Theme.MARGIN_X + 24, H - 64 - 64, Theme.TEXT, 0);
         ui.text(ui.caption, objectiveSub(), Theme.MARGIN_X + 24, H - 64 - 98, Theme.MUTED, 0);
-        if (g.mode == Game.Mode.PLAY) compass(g);
-        ui.drawToasts(H - 152);
+        if (g.mode == Game.Mode.PLAY) { compass(g); minimap(g, dt); tracker(g); markers(g, cam, bw, bh); }
+        ui.drawToasts(g.mode == Game.Mode.PLAY ? H - 64 - 64 - 16 - MINI - 16 : H - 152);
         // ---- boss
         Mob boss = g.boss;
         if (g.mode == Game.Mode.PLAY && boss != null && boss.alerted && !g.bossDead) {
@@ -142,6 +281,7 @@ public final class Hud {
         }
         // ---- banners, death
         if (bannerT > 0) { bannerT -= dt; ui.text(ui.h1, banner, W / 2, H * .7f, bannerCol, 1, Math.min(1, bannerT)); }
+        drawHint(dt);
         if (g.mode == Game.Mode.DEAD) { ui.rect(0, H / 2 - 80, W, 160, Theme.BG, .75f); ui.text(ui.h1, "BACK TO THE LAST TOILET...", W / 2, H / 2, Theme.DANGER, 1); }
         ui.inert = false;
     }

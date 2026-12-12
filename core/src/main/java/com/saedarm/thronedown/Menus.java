@@ -139,6 +139,12 @@ public final class Menus {
                 ui.toggleValue("inv", s.invertY, x, y[0] + 80, w);
                 if ((d = vrow("nums", "Damage numbers", x, y, w, "Numbers that pop off things you hit.")) != 0) s.damageNumbers = !s.damageNumbers;
                 ui.toggleValue("nums", s.damageNumbers, x, y[0] + 80, w);
+                if ((d = vrow("cam", "Camera", x, y, w, "Close over-the-shoulder, far chase, or first person. V (or View on a pad) switches in game.")) != 0) s.camMode = (s.camMode + d + 3) % 3;
+                ui.stepperValue("cam", ThroneDown.CAM_NAMES[s.camMode].split(" \\(")[0], x, y[0] + 80, w);
+                if ((d = vrow("hints", "Tutorial hints", x, y, w, "Short tips the first time something comes up. Turning this on again shows them all again.")) != 0) { s.hints = !s.hints; if (s.hints) s.hintsSeen = 0; }
+                ui.toggleValue("hints", s.hints, x, y[0] + 80, w);
+                if ((d = vrow("marks", "Objective markers", x, y, w, "On-screen markers for the boss, the way down and your tracked side job.")) != 0) s.markers = !s.markers;
+                ui.toggleValue("marks", s.markers, x, y[0] + 80, w);
                 break;
             case 1:
                 if ((d = vrow("win", "Window mode", x, y, w, "Fullscreen uses your desktop resolution.")) != 0) { s.fullscreen = !s.fullscreen; td.applyVideo(); }
@@ -175,10 +181,10 @@ public final class Menus {
                 String[][] b = {{"Move / camera", "WASD + mouse", "Left / right stick"}, {"Melee (hold to charge)", "Left mouse", "RB"}, {"Heavy", "Q", "Y"},
                         {"Aim / fire", "Right mouse + left", "LT + RT"}, {"Quick fire", "F", "RT"}, {"Dodge roll", "Ctrl / C", "B"}, {"Jump", "Space", "A"},
                         {"Interact / sit", "E", "X"}, {"Lock on", "Middle mouse / R", "R3"}, {"Backpack wheel", "Hold Tab", "Hold LB"},
-                        {"Quick brew: use / next", "Z / G", "D-pad up / right"}, {"Duct tape repair", "X", "D-pad down"}, {"Map", "M", "Back / View"}, {"Pause", "Esc", "Start"}};
+                        {"Quick brew: use / next", "Z / G", "D-pad up / right"}, {"Duct tape repair", "X", "D-pad down"}, {"Next ranged weapon", "B", "D-pad left"}, {"Switch camera", "V", "View"}, {"Map / journal", "M / J", "Pause menu"}, {"Pause", "Esc", "Start"}};
                 ui.text(ui.caption, "KEYBOARD", x + 620, y[0] + 30, Theme.MUTED, 0); ui.text(ui.caption, "GAMEPAD", x + 920, y[0] + 30, Theme.MUTED, 0);
                 for (int i = 0; i < b.length; i++) {
-                    float ry = y[0] - i * 44;
+                    float ry = y[0] - i * 38;
                     ui.text(ui.body, b[i][0], x + 32, ry, Theme.TEXT, 0); ui.text(ui.body, b[i][1], x + 620, ry, Theme.MUTED, 0); ui.text(ui.body, b[i][2], x + 920, ry, Theme.MUTED, 0);
                 }
                 help = "Rebinding comes later. Keyboard and Xbox/PlayStation pads work out of the box.";
@@ -195,8 +201,7 @@ public final class Menus {
                 ui.stepperValue("prm", ps[s.promptStyle], x, y[0] + 80, w);
         }
         if (ui.in.secondary) { resetTab(s); ui.sfx("ui_toggle"); }
-        ui.rect(Theme.MARGIN_X, 136, W - 2 * Theme.MARGIN_X, 72, Theme.SURFACE, .9f);
-        ui.text(ui.body, help, Theme.MARGIN_X + 32, 172, Theme.MUTED, 0);
+        if (setTab != 3) { ui.rect(Theme.MARGIN_X, 136, W - 2 * Theme.MARGIN_X, 72, Theme.SURFACE, .9f); ui.text(ui.body, help, Theme.MARGIN_X + 32, 172, Theme.MUTED, 0); }
         ui.prompts("<>", "<>", "Change", "Y", "R", "Reset tab", "B", "Esc", "Back");
         if (!modalOpen() && ui.in.back) { s.flush(); td.closeSettings(); }
         if (modalOpen()) drawModal();

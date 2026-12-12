@@ -22,6 +22,8 @@ public final class MapView implements Disposable {
         }
     }
 
+    public Texture texture() { return tex; }
+
     public void build(Game g) {
         Pixmap pm = new Pixmap(S, S, Pixmap.Format.RGBA8888);
         Terrain t = g.terrain;

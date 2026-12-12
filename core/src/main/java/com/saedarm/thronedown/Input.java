@@ -8,7 +8,7 @@ public final class Input {
     public float moveX, moveZ;        // -1..1, relative to camYaw (x = strafe right, z = forward)
     public float camYaw;              // radians, direction the camera looks along the ground
     public float aimPitch;            // radians, for ranged shots (+ up)
-    public boolean aiming, sprint, attackHeld;
+    public boolean aiming, sprint, attackHeld, faceCamera;
     public int presses;
     public int selectMelee = -1, selectRanged = -1;   // backpack picks (wheel), -1 = none
 

@@ -191,11 +191,12 @@ public final class Game {
         boss = null; bossDead = false; holeOpen = false;
         Random r = new Random(seed * 13 + layer.ordinal() * 7919);
         float sx = terrain.spawnX, sz = terrain.spawnZ;
-        Toilet home = toilet(T_CAMP, sx + 2.4f, sz + 1.5f); checkpoint = home; home.found = true;
+        float sl = (float) Math.sqrt(sx * sx + sz * sz) + .01f, fwx = -sx / sl, fwz = -sz / sl;     // toward the middle
+        Toilet home = toilet(T_CAMP, sx + fwx * 5 - fwz * 3, sz + fwz * 5 + fwx * 3); checkpoint = home; home.found = true;   // ahead and to the side, in view
         for (int i = 0; i < 3; i++) { float[] pt = randomSpot(r, 20, Terrain.R - 30, true); toilet(T_CAMP, pt[0], pt[1]); }
         { float[] pt = randomSpot(r, 15, Terrain.R - 25, true); toilet(T_PORTA, pt[0], pt[1]); }
         // enemy camps, mix weighted by biome
-        int camps = 12 + layer.ordinal() * 2;
+        int camps = 9 + layer.ordinal();
         for (int c = 0; c < camps; c++) {
             float[] pt = randomSpot(r, 16, Terrain.R - 24, true);
             Biome b = terrain.biomeAt(pt[0], pt[1]);
@@ -207,14 +208,14 @@ public final class Game {
         }
         // toilet mimics (from the Lagoon down, one in the Crust too for fun)
         for (int i = 0; i < 1 + layer.ordinal(); i++) { float[] pt = randomSpot(r, 20, Terrain.R - 26, true); Mob m = spawnMob(Enemy.TOILET_MIMIC, pt[0], pt[1], false, Variant.NORMAL); m.yaw = 0; }
-        for (int i = 0; i < layer.weapons.length + 3; i++) {
+        for (int i = 0; i < layer.weapons.length + 1; i++) {
             Weapon w = layer.weapons[i % layer.weapons.length];
             float[] pt = randomSpot(r, 12, Terrain.R - 24, true);
             addPickup(K_WEAPON, w, null, 1, pt[0], pt[1]);
         }
-        for (int i = 0; i < 10; i++) { float[] pt = randomSpot(r, 10, Terrain.R - 22, true); addPickup(K_AMMO, null, layer.ammo[r.nextInt(layer.ammo.length)], 8 + r.nextInt(10), pt[0], pt[1]); }
-        for (int i = 0; i < 46; i++) { float[] pt = randomSpot(r, 8, Terrain.R - 20, true); Pickup k = addPickup(K_MAT, null, null, 1, pt[0], pt[1]); k.mat = terrain.biomeAt(pt[0], pt[1]).herb(); }
-        for (int i = 0; i < 12; i++) { float[] pt = randomSpot(r, 8, Terrain.R - 20, true); addJunk(r, pt[0], pt[1]); }
+        for (int i = 0; i < 7; i++) { float[] pt = randomSpot(r, 10, Terrain.R - 22, true); addPickup(K_AMMO, null, layer.ammo[r.nextInt(layer.ammo.length)], 8 + r.nextInt(10), pt[0], pt[1]); }
+        for (int i = 0; i < 32; i++) { float[] pt = randomSpot(r, 8, Terrain.R - 20, true); Pickup k = addPickup(K_MAT, null, null, 1, pt[0], pt[1]); k.mat = terrain.biomeAt(pt[0], pt[1]).herb(); }
+        for (int i = 0; i < 8; i++) { float[] pt = randomSpot(r, 8, Terrain.R - 20, true); addJunk(r, pt[0], pt[1]); }
         for (int i = 0; i < 4; i++) { float[] pt = randomSpot(r, 10, Terrain.R - 22, true); Pickup k = addPickup(K_MAT, null, null, 1, pt[0], pt[1]); k.mat = Mat.DUCT_TAPE; }
         for (int i = 0; i < 5; i++) { float[] pt = randomSpot(r, 10, Terrain.R - 22, true); Pickup k = addPickup(K_BREW, null, null, 1, pt[0], pt[1]); k.brew = Brew.JERKY; }
         addPickup(K_AMMO, null, layer == Layer.CRUST ? Ammo.TP : layer.ammo[0], 10, sx - 2.5f, sz + 3);
@@ -239,15 +240,15 @@ public final class Game {
     Toilet toilet(int kind, float x, float z) { Toilet t = new Toilet(); t.kind = kind; t.x = x; t.z = z; t.y = terrain.height(x, z); toilets.add(t); return t; }
 
     void buildProps(Random r) {
-        for (int i = 0; i < 1400; i++) {
+        for (int i = 0; i < 900; i++) {
             float[] pt = randomSpot(r, 6, Terrain.R - 4, false);
             Biome b = terrain.biomeAt(pt[0], pt[1]);
-            float dens = b == Biome.MUSHROOM_FOREST ? 1f : b == Biome.JUNGLE || b == Biome.BASALT_FOREST || b == Biome.CRYSTAL_GARDEN ? .55f : .3f;
+            float dens = b == Biome.MUSHROOM_FOREST ? .5f : b == Biome.JUNGLE || b == Biome.BASALT_FOREST || b == Biome.CRYSTAL_GARDEN ? .35f : .2f;
             if (r.nextFloat() > dens) continue;
             Prop pr = new Prop(); pr.x = pt[0]; pr.z = pt[1]; pr.y = terrain.height(pr.x, pr.z); pr.rot = r.nextFloat() * 360; pr.s = .6f + r.nextFloat() * 1.6f;
             float f = r.nextFloat();
             switch (b) {
-                case MUSHROOM_FOREST: if (f < .45f) { pr.kind = PR_GIANT_MUSHROOM; pr.s = 1.4f + r.nextFloat() * 2.2f; } else if (f < .9f) pr.kind = PR_MUSHROOM; else pr.kind = PR_CRYSTALS; break;
+                case MUSHROOM_FOREST: if (f < .3f) { pr.kind = PR_GIANT_MUSHROOM; pr.s = 1.1f + r.nextFloat() * 1.2f; } else if (f < .85f) pr.kind = PR_MUSHROOM; else pr.kind = PR_CRYSTALS; break;
                 case DIRT_CAVERN: pr.kind = f < .45f ? PR_STALAGMITE : f < .8f ? PR_BOULDER : f < .93f ? PR_MUSHROOM : PR_PIPE; break;
                 case GLOW_GROTTO: pr.kind = f < .5f ? PR_CRYSTALS : f < .8f ? PR_STALAGMITE : PR_MUSHROOM; break;
                 case BONE_FIELD: pr.kind = f < .45f ? PR_BONES : f < .7f ? PR_RIBS : f < .9f ? PR_BOULDER : PR_PIPE; break;
@@ -271,7 +272,9 @@ public final class Game {
             for (Npc n : npcs) if (dist2(pr.x, pr.z, n.x, n.z) < 9) nearThing = true;
             if (nearThing) continue;
             pr.r = PR_SOLID[pr.kind] * pr.s; pr.cr = PR_CAM[pr.kind] * pr.s;
-            if (pr.r > 0) {   // never bury loot or a camp of monsters inside a trunk
+            if (pr.r > 0) {   // keep trunks apart so there's room to walk and see, and never bury loot or monsters
+                for (Prop o : props) if (o.r > 0 && dist2(pr.x, pr.z, o.x, o.z) < (pr.r + o.r + 3f) * (pr.r + o.r + 3f)) { nearThing = true; break; }
+                if (nearThing) continue;
                 for (Pickup k : pickups) if (dist2(pr.x, pr.z, k.x, k.z) < (pr.r + 1.5f) * (pr.r + 1.5f)) { nearThing = true; break; }
                 for (Mob m : mobs) if (dist2(pr.x, pr.z, m.homeX, m.homeZ) < (pr.r + 1.5f) * (pr.r + 1.5f)) { nearThing = true; break; }
                 if (nearThing) continue;
@@ -527,7 +530,8 @@ public final class Game {
                 float a = Math.min(1, (p.grounded ? ACCEL : ACCEL * .35f) * DT / Math.max(1, max) * 1.5f);
                 p.vx += (tx - p.vx) * a; p.vz += (tz - p.vz) * a;
                 if (in.aiming) p.yaw = in.camYaw;
-                else if (lock != null && wl > .1f) p.yaw = (float) Math.atan2(lock.x - p.x, lock.z - p.z);
+                else if (lock != null) p.yaw = turnToward(p.yaw, (float) Math.atan2(lock.x - p.x, lock.z - p.z), 14 * DT);
+                else if (in.faceCamera) p.yaw = turnToward(p.yaw, in.camYaw, 16 * DT);
                 else if (wl > .1f) p.yaw = turnToward(p.yaw, (float) Math.atan2(wx, wz), 14 * DT);
             }
         }
