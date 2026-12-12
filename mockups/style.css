@@ -1,0 +1,54 @@
+/* Throne Down mockups. Palette #18 Endesga 32. Layout B. Fonts: Silkscreen (display), Pixelify Sans (UI). */
+@font-face { font-family: Display; src: url("../assets/fonts/Silkscreen-Bold.ttf"); }
+@font-face { font-family: DisplayR; src: url("../assets/fonts/Silkscreen-Regular.ttf"); }
+@font-face { font-family: UI; src: url("../assets/fonts/PixelifySans.ttf"); }
+:root {
+  --bg:#181425; --surface:#262B44; --primary:#0099DB; --secondary:#F77622; --accent:#FEE761;
+  --text:#FFFFFF; --muted:#C0CBDC; --danger:#E43B44; --success:#63C74D; --on-primary:#181425;
+  --r:0px;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+body { width:1920px; height:1080px; overflow:hidden; background:var(--bg); color:var(--text); font-family:UI; font-size:26px; position:relative; }
+.scene { position:absolute; inset:0; width:1920px; height:1080px; image-rendering:pixelated; }
+.shade { position:absolute; inset:0; background:linear-gradient(90deg, rgba(24,20,37,.92) 0%, rgba(24,20,37,.72) 36%, rgba(24,20,37,0) 60%); }
+.dim { position:absolute; inset:0; background:rgba(24,20,37,.65); }
+
+.logo { position:absolute; left:96px; top:88px; font-family:Display; font-size:128px; line-height:.92; letter-spacing:2px; text-shadow:8px 8px 0 #000; }
+.logo .o { color:var(--secondary); }
+.logo small { display:block; font-family:UI; font-size:26px; letter-spacing:6px; color:var(--accent); margin-top:24px; text-transform:uppercase; text-shadow:none; }
+
+.menu { position:absolute; left:96px; width:480px; }
+.btn { height:64px; display:flex; align-items:center; padding:0 32px; font-size:32px; color:var(--text); position:relative; }
+.btn + .btn { margin-top:8px; }
+.gap { height:32px; }
+.btn.hero { background:var(--primary); color:var(--on-primary); font-family:Display; height:88px; font-size:36px; }
+.btn .sub { margin-left:auto; font-family:UI; font-size:22px; color:var(--muted); white-space:nowrap; letter-spacing:0; }
+.btn.hero .sub { color:var(--on-primary); opacity:.75; }
+.btn.quit { color:var(--muted); }
+.btn.disabled { opacity:.5; }
+
+/* signature: the focused row is a strip of toilet paper, perforated, slightly crooked */
+.btn.focus { color:var(--on-primary); background:
+   repeating-linear-gradient(90deg, transparent 0 62px, rgba(24,20,37,.28) 62px 64px), #FFFFFF;
+   transform:translateX(6px) rotate(-1deg) scale(1.03); transform-origin:left center;
+   box-shadow: 0 8px 0 rgba(0,0,0,.45); }
+.btn.focus::before { content:""; position:absolute; left:-24px; top:0; bottom:0; width:8px; background:var(--accent); }
+.btn.focus::after { content:""; position:absolute; right:-16px; top:0; width:16px; height:100%;
+   background:linear-gradient(90deg,#FFFFFF 0 4px, transparent 4px 8px, #FFFFFF 8px 12px, transparent 12px); }
+.btn.hero.focus { background:repeating-linear-gradient(90deg, transparent 0 62px, rgba(24,20,37,.22) 62px 64px), var(--primary); }
+.btn.hero.focus::after { background:linear-gradient(90deg,var(--primary) 0 4px, transparent 4px 8px, var(--primary) 8px 12px, transparent 12px); }
+.btn.focus .sub { color:var(--on-primary); opacity:.75; }
+
+.panel { position:absolute; background:rgba(38,43,68,.9); border-top:2px solid rgba(255,255,255,.1); box-shadow:0 8px 0 rgba(0,0,0,.45); padding:32px; }
+.panel h3 { font-family:UI; font-size:22px; letter-spacing:4px; color:var(--muted); text-transform:uppercase; }
+.panel .big { font-family:Display; font-size:40px; margin:8px 0 8px; }
+.panel p { font-size:24px; color:var(--muted); line-height:1.35; }
+.bar { height:16px; background:var(--bg); margin-top:16px; position:relative; }
+.bar i { position:absolute; left:0; top:0; bottom:0; background:var(--secondary); }
+
+.prompts { position:absolute; right:96px; bottom:64px; display:flex; gap:40px; background:rgba(24,20,37,.85); padding:12px 24px; font-size:24px; color:var(--muted); align-items:center; }
+.k { display:inline-flex; align-items:center; justify-content:center; min-width:40px; height:40px; padding:0 8px; margin-right:12px; font-family:Display; font-size:20px; color:#111; }
+.k.a { background:#6BCB5B; } .k.b { background:#E8574F; } .k.x { background:#4F8FE8; } .k.y { background:#F2C94C; } .k.g { background:#C0CBDC; }
+.ver { position:absolute; left:96px; bottom:64px; background:rgba(24,20,37,.85); padding:12px 24px; font-size:22px; color:var(--muted); opacity:.7; }
+
+h1.screen { position:absolute; left:96px; top:72px; font-family:Display; font-size:56px; text-shadow:6px 6px 0 #000; }

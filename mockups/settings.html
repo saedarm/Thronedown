@@ -1,0 +1,41 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css">
+<style>
+.tabs{position:absolute;left:96px;top:176px;display:flex;gap:8px;align-items:center}
+.tab{height:56px;padding:0 32px;display:flex;align-items:center;font-size:28px;color:var(--muted)}
+.tab.on{background:var(--primary);color:var(--on-primary);font-family:Display;font-size:26px}
+.tabs .k{margin:0 8px}
+.rows{position:absolute;left:96px;top:280px;width:1160px}
+.row{height:72px;display:flex;align-items:center;padding:0 32px;font-size:28px;position:relative}
+.row + .row{margin-top:8px}
+.row .val{margin-left:auto;display:flex;align-items:center;gap:24px;font-size:28px}
+.row .arrow{color:var(--muted);font-family:Display;font-size:24px}
+.row.focus{background:repeating-linear-gradient(90deg,transparent 0 62px,rgba(24,20,37,.28) 62px 64px),#fff;color:var(--on-primary);transform:translateX(6px) rotate(-.5deg)}
+.row.focus::before{content:"";position:absolute;left:-24px;top:0;bottom:0;width:8px;background:var(--accent)}
+.row.focus .arrow{color:var(--on-primary)}
+.slider{width:320px;height:16px;background:var(--bg);position:relative}
+.slider i{position:absolute;left:0;top:0;bottom:0;background:var(--secondary)}
+.slider b{position:absolute;top:-8px;width:16px;height:32px;background:var(--text)}
+.sw{width:88px;height:40px;background:var(--bg);position:relative}
+.sw.on{background:var(--success)}
+.sw b{position:absolute;top:4px;width:32px;height:32px;background:var(--text)}
+.help{position:absolute;left:96px;right:96px;bottom:136px;height:72px;display:flex;align-items:center;padding:0 32px;background:rgba(38,43,68,.9);font-size:24px;color:var(--muted)}
+.preview{position:absolute;right:96px;top:280px;width:464px}
+.preview img{width:464px;height:261px;image-rendering:pixelated;display:block;border-top:2px solid rgba(255,255,255,.1)}
+.preview p{font-size:22px;color:var(--muted);margin-top:16px}
+</style></head><body>
+<img class="scene" src="scene_menu.png" style="filter:brightness(.5)"><div class="dim"></div>
+<h1 class="screen">SETTINGS</h1>
+<div class="tabs"><span class="k g">Q</span><div class="tab">Game</div><div class="tab on">Video</div><div class="tab">Audio</div><div class="tab">Controls</div><div class="tab">Access</div><span class="k g">E</span></div>
+<div class="rows">
+  <div class="row">Window mode<span class="val"><span class="arrow">&lt;</span>Borderless<span class="arrow">&gt;</span></span></div>
+  <div class="row">Resolution<span class="val"><span class="arrow">&lt;</span>1920 × 1080<span class="arrow">&gt;</span></span></div>
+  <div class="row focus">Pixel size<span class="val"><span class="arrow">&lt;</span>Chunky (4×)<span class="arrow">&gt;</span></span></div>
+  <div class="row">Dither<span class="val"><div class="sw on"><b style="left:52px"></b></div></span></div>
+  <div class="row">Screen shake<span class="val"><div class="slider"><i style="width:70%"></i><b style="left:216px"></b></div><span style="width:72px;text-align:right">70%</span></span></div>
+  <div class="row">VSync<span class="val"><div class="sw on"><b style="left:52px"></b></div></span></div>
+  <div class="row">UI scale<span class="val"><span class="arrow">&lt;</span>100%<span class="arrow">&gt;</span></span></div>
+</div>
+<div class="preview"><img src="scene_game.png"><p>Preview at Chunky (4×). Off renders at full resolution for when real models go in.</p></div>
+<div class="help">How big each game pixel is. Bigger is chunkier and faster.</div>
+<div class="prompts"><span><span class="k g">←→</span>Change</span><span><span class="k y">Y</span>Reset tab</span><span><span class="k b">B</span>Back</span></div>
+</body></html>

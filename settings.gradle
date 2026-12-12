@@ -1,0 +1,2 @@
+rootProject.name = 'ThroneDown'
+include 'core', 'lwjgl3'

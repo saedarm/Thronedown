@@ -1,0 +1,50 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css">
+<style>
+.plate{position:absolute;background:rgba(38,43,68,.62);padding:16px 24px}
+.hp{left:96px;bottom:64px;width:520px}
+.lbl{font-size:22px;color:var(--muted);display:flex;justify-content:space-between}
+.seg{display:flex;gap:4px;margin-top:8px}
+.seg i{flex:1;height:24px;background:var(--danger)}
+.seg i.trail{background:#F5B7BC}
+.seg i.empty{background:var(--bg)}
+.st{margin-top:12px;height:12px;background:var(--bg);position:relative}
+.st i{position:absolute;left:0;top:0;bottom:0;width:72%;background:var(--success)}
+.wep{right:96px;bottom:64px;display:flex;gap:16px;background:none;padding:0}
+.slot{width:296px;background:rgba(38,43,68,.62);padding:16px 24px;position:relative}
+.slot.on{box-shadow:inset 0 0 0 3px var(--accent)}
+.slot .n{font-family:Display;font-size:24px;white-space:nowrap;margin-top:4px}
+.slot .d{height:8px;background:var(--bg);margin-top:12px;position:relative}
+.slot .d i{position:absolute;left:0;top:0;bottom:0;background:var(--secondary)}
+.ammo{font-family:Display;font-size:32px;position:absolute;right:24px;top:44px}
+.obj{left:96px;top:64px;width:560px}
+.obj .t{font-family:Display;font-size:26px;margin-top:4px}
+.obj p{font-size:22px;color:var(--muted);margin-top:4px}
+.comp{right:96px;top:64px;width:560px;height:64px;padding:0;overflow:hidden;background:rgba(38,43,68,.8)!important}
+.comp span{position:absolute;top:18px;font-family:Display;font-size:22px;color:var(--muted)}
+.comp .mk{position:absolute;top:8px;width:16px;height:16px}
+.boss{position:absolute;left:560px;top:176px;width:800px;text-align:center}
+.boss .bn{font-family:Display;font-size:32px;text-shadow:4px 4px 0 #000}
+.boss .bb{height:20px;background:var(--bg);margin-top:8px;position:relative;box-shadow:0 0 0 2px rgba(0,0,0,.6)}
+.boss .bb i{position:absolute;left:0;top:0;bottom:0;width:64%;background:var(--danger)}
+.cross{position:absolute;left:952px;top:532px;width:16px;height:16px}
+.cross:before,.cross:after{content:"";position:absolute;background:var(--text)}
+.cross:before{left:7px;top:0;width:2px;height:16px}.cross:after{top:7px;left:0;height:2px;width:16px}
+.lock{position:absolute;left:1132px;top:600px;width:96px;height:96px;border:4px dashed var(--accent)}
+.toast{position:absolute;right:96px;top:152px;width:440px;background:rgba(38,43,68,.92);padding:16px 24px;font-size:24px;border-left:8px solid var(--success)}
+.dmg{position:absolute;left:96px;top:420px;width:16px;height:240px;background:linear-gradient(180deg,transparent,rgba(228,59,68,.8),transparent)}
+.pop{position:absolute;left:1180px;top:540px;font-family:Display;font-size:32px;color:var(--accent);text-shadow:4px 4px 0 #000}
+</style></head><body>
+<img class="scene" src="scene_game.png">
+<div class="plate obj"><div class="lbl"><span>THE CRUST</span><span>312 m</span></div><div class="t">Find the way down</div><p>Defeat the Mole King</p></div>
+<div class="plate comp"><span style="left:40px">W</span><span style="left:270px;color:var(--text)">N</span><span style="left:500px">E</span>
+ <i class="mk" style="left:180px;background:var(--primary)"></i><i class="mk" style="left:350px;background:var(--accent)"></i></div>
+<div class="toast">Picked up <b style="font-family:Display;font-size:22px">FEMUR CLUB</b></div>
+<div class="boss"><div class="bn">THE MOLE KING</div><div class="bb"><i></i></div></div>
+<div class="cross"></div><div class="lock"></div><div class="pop">CRIT 38</div><div class="dmg"></div>
+<div class="plate hp"><div class="lbl"><span>DALE</span><span>62 / 100</span></div>
+ <div class="seg"><i></i><i></i><i class="trail"></i><i class="empty"></i></div><div class="st"><i></i></div></div>
+<div class="plate wep">
+ <div class="slot on"><div class="lbl"><span>MELEE</span><span>[LMB]</span></div><div class="n">Plunger</div><div class="d"><i style="width:40%"></i></div></div>
+ <div class="slot"><div class="lbl"><span>RANGED</span><span>[RMB]</span></div><div class="n">TP Launcher</div><div class="ammo">×12</div><div class="d"><i style="width:100%;background:var(--primary)"></i></div></div>
+</div>
+</body></html>

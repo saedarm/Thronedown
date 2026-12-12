@@ -1,0 +1,13 @@
+apply plugin: "java-library"
+dependencies {
+    api "com.badlogicgames.gdx:gdx:$gdxVersion"
+    api "com.badlogicgames.gdx:gdx-freetype:$gdxVersion"
+    api "com.badlogicgames.gdx-controllers:gdx-controllers-core:$gdxControllersVersion"
+    api "com.github.mgsx-dev.gdx-gltf:gltf:$gltfVersion"
+}
+// headless balance run: bots play every layer, prints clear rates
+tasks.register('sim', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.saedarm.thronedown.Sim'
+    args = [project.findProperty('runs') ?: '40']
+}
